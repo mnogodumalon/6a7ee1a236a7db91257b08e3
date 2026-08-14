@@ -1,0 +1,16 @@
+{
+  "entities": {
+    "Übungskatalog": {
+      "placeholders_set": 3,
+      "defaults_keys": ["muskelgruppe"],
+      "computed_keys": [],
+      "reason": "Reine Stammdaten — keine numerischen oder berechenbaren Größen. applookup-Ziel fehlt. Kein Preis, keine Aggregationen möglich."
+    },
+    "Trainingstagbuch": {
+      "placeholders_set": 5,
+      "defaults_keys": ["datum_uhrzeit", "gewicht_kg", "wiederholungen"],
+      "computed_keys": [],
+      "reason": "Trainings-Messwerte (Gewicht, Reps) ohne Aggregations-Kontext. Kein Multilookup, kein zweites Datumspaar, kein Preis-Target im applookup. Keine Berechnungen sinnvoll; Mengen-Defaults zur Benutzererleichterung."
+    }
+  }
+}

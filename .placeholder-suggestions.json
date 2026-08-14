@@ -1,0 +1,14 @@
+{
+  "UebungskatalogDialog.tsx": {
+    "name": "z. B. Bankdrücken",
+    "muskelgruppe": "Welche Muskelgruppe trainiert diese Übung?",
+    "notizen": "Bewegungsabläufe, Fehlerquellen, Tipps für saubere Ausführung..."
+  },
+  "TrainingstagbuchDialog.tsx": {
+    "uebung": "Welche Übung machst du?",
+    "datum_uhrzeit": "Wann hast du trainiert?",
+    "gewicht_kg": "z. B. 80",
+    "wiederholungen": "z. B. 10",
+    "satz_notiz": "Besonderheiten bei diesem Satz..."
+  }
+}
