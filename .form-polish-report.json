@@ -1,0 +1,16 @@
+{
+  "entities": {
+    "Übungskatalog": {
+      "placeholders_set": 3,
+      "defaults_keys": [],
+      "computed_keys": [],
+      "reason": "Reine Stammdaten (Übungsname, Muskelgruppe, Hinweise) — keine berechenbaren Größen, keine Preise, Mengen oder Datumsdifferenzen."
+    },
+    "Trainingstagbuch": {
+      "placeholders_set": 5,
+      "defaults_keys": ["datum_uhrzeit", "gewicht_kg", "wiederholungen"],
+      "computed_keys": ["_trainingsvolumen"],
+      "reason": "Trainingssatz mit Gewicht und Wiederholungen; virtuelles Trainingsvolumen (Gewicht × Reps) als optionaler Hinweis für den Athleten."
+    }
+  }
+}
