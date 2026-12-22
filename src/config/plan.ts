@@ -16,9 +16,11 @@ import { goTo } from '@/lib/host';
 import { INTENTS } from '@/config/intents';
 export const SYSTEM_ASSIGNED: Record<string, string[]> = {};
 
-export const PLAN_SENTENCES: Record<string, string[]> = {};
+export const PLAN_SENTENCES: Record<string, string[]> = {
+  "satz-erfassen": []
+};
 
-export const PLAN_SUMMARY = "";
+export const PLAN_SUMMARY = "FitTrack";
 
 /** entity → the plan's noun („Frage“ / „Fragen“). A review row or a plan step
  *  names ONE record, so it reads the singular (J-6, 03.11.2026: „Auswertungen:

@@ -495,7 +495,7 @@ if (gridIdx >= 0) {
 // already routed (a page job's flow the plan file here does not know yet).
 // No plan: nothing is known at this point, nothing is judged.
 {
-  const PLAN_FLOWS = null;
+  const PLAN_FLOWS = ["satz-erfassen"];
   if (PLAN_FLOWS !== null) {
     const known = new Set(PLAN_FLOWS);
     for (const f of ['src/App.tsx', 'src/config/intents.ts']) {

@@ -29,7 +29,7 @@ function firstScreen(): void {
   if (inner.startsWith('/public')) return
   const quiet = () => undefined // a hint: lazy() reports the real failure
   void import('./components/Layout').catch(quiet)
-  if (inner === '/' || inner.startsWith('/?')) void import('./pages/DashboardReady').catch(quiet)
+  if (inner === '/' || inner.startsWith('/?')) void import('./pages/DashboardOverview').catch(quiet)
 }
 
 export function mount(node: Element | DocumentFragment, route?: ShellRoute): Root {
