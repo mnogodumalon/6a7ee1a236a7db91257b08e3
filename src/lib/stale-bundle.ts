@@ -37,6 +37,7 @@
  * must surface rather than loop.
  */
 import { BUNDLE_VERSION } from '@/lib/sentry';
+import { appUrl, whileMounted } from '@/lib/host';
 
 const RELOADED_FLAG = 'klar:stale-bundle-reloaded';
 
@@ -46,7 +47,7 @@ let liveVersion: string | null = null;
 
 async function refreshLiveVersion(): Promise<void> {
   try {
-    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`${appUrl('version.json')}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data: unknown = await res.json();
     const v = (data as { version?: unknown } | null)?.version;
@@ -62,11 +63,11 @@ void refreshLiveVersion();
 // and it is the one most likely to have slept through a deploy. Refreshing here
 // (rather than on a timer) keeps the cache warm when it matters and costs nothing
 // while the tab is hidden.
-document.addEventListener('visibilitychange', () => {
+const onVisible = () => {
   if (document.visibilityState === 'visible') void refreshLiveVersion();
-});
+};
 
-window.addEventListener('vite:preloadError', ((event: Event) => {
+const onPreloadError = ((event: Event) => {
   const provablyCurrent = !!liveVersion && !!BUNDLE_VERSION && liveVersion === BUNDLE_VERSION;
   if (provablyCurrent) return;                              // broken deploy — let it surface
   if (sessionStorage.getItem(RELOADED_FLAG)) return;        // already tried in this tab
@@ -79,4 +80,13 @@ window.addEventListener('vite:preloadError', ((event: Event) => {
     // case is one extra reload per click instead of per tab.
   }
   window.location.reload();
-}) as EventListener);
+}) as EventListener;
+
+whileMounted(() => {
+  document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('vite:preloadError', onPreloadError);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('vite:preloadError', onPreloadError);
+  };
+});

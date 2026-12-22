@@ -17,6 +17,7 @@ import { APP_IDS } from '@/types/app';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { Uebungskatalog } from '@/types/app';
+import { tx } from '@/i18n';
 
 export default function SatzErfassenPage() {
   const { uebungskatalog, loading, error, fetchAll } = useDashboardData();
@@ -86,7 +87,7 @@ export default function SatzErfassenPage() {
       });
       fetchAll();
     } catch {
-      setSaveError('Speichern fehlgeschlagen. Bitte erneut versuchen.');
+      setSaveError(tx('Speichern fehlgeschlagen. Bitte erneut versuchen.'));
     } finally {
       setIsSaving(false);
     }
@@ -117,9 +118,9 @@ export default function SatzErfassenPage() {
 
   return (
     <IntentWizardShell
-      title="Satz erfassen"
-      subtitle="Übung wählen und Satz eintragen"
-      steps={[{ label: 'Übung' }, { label: 'Satz' }]}
+      title={tx('Satz erfassen')}
+      subtitle={tx('Übung wählen und Satz eintragen')}
+      steps={[{ label: tx('Übung') }, { label: tx('Satz') }]}
       currentStep={step}
       onStepChange={setStep}
       loading={loading}
@@ -131,27 +132,27 @@ export default function SatzErfassenPage() {
         <EntitySelectStep
           items={uebungskatalog.map(u => ({
             id: u.record_id,
-            title: u.fields.name ?? '(Ohne Name)',
+            title: u.fields.name ?? tx('(Ohne Name)'),
             subtitle: u.fields.muskelgruppe?.label,
             icon: <IconBarbell size={20} className="text-primary" />,
           }))}
           onSelect={handleSelectUebung}
-          searchPlaceholder="Übung suchen …"
-          createLabel="Neue Übung anlegen"
+          searchPlaceholder={tx('Übung suchen …')}
+          createLabel={tx('Neue Übung anlegen')}
           onCreateNew={() => setShowCreateUebung(true)}
-          emptyText="Noch keine Übungen. Lege jetzt deine erste Übung an."
+          emptyText={tx('Noch keine Übungen. Lege jetzt deine erste Übung an.')}
           createDialog={showCreateUebung && (
             <div className="rounded-2xl border bg-card p-4 space-y-3">
-              <p className="text-sm font-medium text-foreground">Neue Übung</p>
+              <p className="text-sm font-medium text-foreground">{tx('Neue Übung')}</p>
               <Input
                 value={newUebungName}
                 onChange={e => setNewUebungName(e.target.value)}
-                placeholder="Name der Übung"
+                placeholder={tx('Name der Übung')}
                 autoFocus
                 onKeyDown={e => { if (e.key === 'Enter') handleCreateUebung(); }}
               />
               <p className="text-xs text-muted-foreground">
-                Muskelgruppe und Notizen kannst du später im Übungskatalog ergänzen.
+                {tx('Muskelgruppe und Notizen kannst du später im Übungskatalog ergänzen.')}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -160,13 +161,13 @@ export default function SatzErfassenPage() {
                   onClick={handleCreateUebung}
                 >
                   <IconPlus size={16} className="shrink-0 mr-1" />
-                  {isCreatingUebung ? 'Anlegen …' : 'Anlegen'}
+                  {isCreatingUebung ? tx('Anlegen …') : tx('Anlegen')}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => { setShowCreateUebung(false); setNewUebungName(''); }}
                 >
-                  Abbrechen
+                  {tx('Abbrechen')}
                 </Button>
               </div>
             </div>
@@ -185,16 +186,16 @@ export default function SatzErfassenPage() {
             <div className="space-y-1">
               <p className="text-lg font-semibold text-foreground">{successRecord.uebungName}</p>
               <p className="text-3xl font-bold text-primary">
-                {successRecord.gewicht} kg × {successRecord.reps}
+                {successRecord.gewicht} {tx('kg ×')} {successRecord.reps}
               </p>
-              <p className="text-sm text-muted-foreground">Satz gespeichert</p>
+              <p className="text-sm text-muted-foreground">{tx('Satz gespeichert')}</p>
             </div>
             <div className="flex flex-col gap-3 w-full max-w-xs">
               <Button className="w-full" onClick={handleWeiterenSatz}>
-                Weiteren Satz
+                {tx('Weiteren Satz')}
               </Button>
               <Button variant="outline" className="w-full" onClick={handleNeueUebung}>
-                Neue Übung
+                {tx('Neue Übung')}
               </Button>
             </div>
           </div>
@@ -217,14 +218,14 @@ export default function SatzErfassenPage() {
                   className="ml-auto shrink-0 text-muted-foreground"
                   onClick={() => setStep(1)}
                 >
-                  Ändern
+                  {tx('Ändern')}
                 </Button>
               </div>
 
               {/* Gewicht */}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="gewicht">
-                  Gewicht (kg)
+                  {tx('Gewicht (kg)')}
                 </label>
                 <Input
                   id="gewicht"
@@ -242,7 +243,7 @@ export default function SatzErfassenPage() {
               {/* Wiederholungen */}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="wiederholungen">
-                  Wiederholungen
+                  {tx('Wiederholungen')}
                 </label>
                 <Input
                   id="wiederholungen"
@@ -260,13 +261,13 @@ export default function SatzErfassenPage() {
               {/* Notiz (optional) */}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground" htmlFor="satz-notiz">
-                  Notiz <span className="text-muted-foreground font-normal">(optional)</span>
+                  {tx('Notiz')} <span className="text-muted-foreground font-normal">{tx('(optional)')}</span>
                 </label>
                 <Input
                   id="satz-notiz"
                   value={satzNotiz}
                   onChange={e => setSatzNotiz(e.target.value)}
-                  placeholder="z. B. Tempo langsam, Pause 90 s"
+                  placeholder={tx('z. B. Tempo langsam, Pause 90 s')}
                 />
               </div>
 
@@ -279,17 +280,17 @@ export default function SatzErfassenPage() {
                 disabled={!canSave || isSaving}
                 onClick={handleSaveSatz}
               >
-                {isSaving ? 'Speichern …' : 'Satz speichern'}
+                {isSaving ? tx('Speichern …') : tx('Satz speichern')}
               </Button>
             </div>
           ) : (
             /* Cold-load fallback: step=2 but no exercise selected */
             <div className="text-center py-12 space-y-3">
               <p className="text-sm text-muted-foreground">
-                Bitte zuerst eine Übung auswählen.
+                {tx('Bitte zuerst eine Übung auswählen.')}
               </p>
               <Button variant="outline" onClick={() => setStep(1)}>
-                Zurück zur Übungsauswahl
+                {tx('Zurück zur Übungsauswahl')}
               </Button>
             </div>
           )

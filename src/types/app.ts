@@ -1,7 +1,27 @@
+import { lookupLabel } from '@/i18n';
+
 // AUTOMATICALLY GENERATED TYPES - DO NOT EDIT
 
 export type LookupValue = { key: string; label: string };
+/** A raw record URL (applookup reference). NEVER render this directly
+ *  in JSX — it is a URL, not a display value. Show the enriched `*Name`
+ *  field or resolve it via the entity map instead. Assignable to/from
+ *  string everywhere; the `& {}` keeps the alias NAME visible in tsc
+ *  error messages (a plain primitive alias gets normalized away). */
+export type RecordUrl = string & {};
 export type GeoLocation = { lat: number; long: number; info?: string };
+/** A geo value as the REST API takes it on WRITE: `info` is required there
+ *  (400 illegal_field_value "must contain the key 'info'" without it). A point
+ *  nobody named — the device's position, a map click — is named by its
+ *  coordinates. Every write path calls this (service, public client); anything
+ *  that is not a point passes through untouched. */
+export function geoForWire(v: unknown): unknown {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+  const g = v as { lat?: unknown; long?: unknown; info?: unknown };
+  if (typeof g.lat !== 'number' || typeof g.long !== 'number') return v;
+  if (typeof g.info === 'string' && g.info.trim()) return v;
+  return { ...g, info: `${g.lat.toFixed(5)}, ${g.long.toFixed(5)}` };
+}
 
 export type AttachmentType = 'file' | 'note' | 'url' | 'json';
 export interface Attachment {
@@ -49,7 +69,7 @@ export interface Trainingstagbuch {
   createdat: string;
   updatedat: string | null;
   fields: {
-    uebung?: string; // applookup -> URL zu 'Uebungskatalog' Record
+    uebung?: RecordUrl; // applookup -> URL zu 'Uebungskatalog' Record
     datum_uhrzeit?: string; // Format: YYYY-MM-DD oder ISO String
     gewicht_kg?: number;
     wiederholungen?: number;
@@ -65,9 +85,17 @@ export const APP_IDS = {
 
 export const LOOKUP_OPTIONS: Record<string, Record<string, {key: string, label: string}[]>> = {
   'uebungskatalog': {
-    muskelgruppe: [{ key: "brust", label: "Brust" }, { key: "ruecken", label: "Rücken" }, { key: "schultern", label: "Schultern" }, { key: "bizeps", label: "Bizeps" }, { key: "trizeps", label: "Trizeps" }, { key: "beine", label: "Beine" }, { key: "gesaess", label: "Gesäß" }, { key: "bauch", label: "Bauch" }, { key: "ganzkoerper", label: "Ganzkörper" }, { key: "sonstiges", label: "Sonstiges" }],
+    muskelgruppe: [{ key: "brust", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "brust") ?? "Brust"; } }, { key: "ruecken", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "ruecken") ?? "Rücken"; } }, { key: "schultern", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "schultern") ?? "Schultern"; } }, { key: "bizeps", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "bizeps") ?? "Bizeps"; } }, { key: "trizeps", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "trizeps") ?? "Trizeps"; } }, { key: "beine", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "beine") ?? "Beine"; } }, { key: "gesaess", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "gesaess") ?? "Gesäß"; } }, { key: "bauch", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "bauch") ?? "Bauch"; } }, { key: "ganzkoerper", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "ganzkoerper") ?? "Ganzkörper"; } }, { key: "sonstiges", get label() { return lookupLabel('uebungskatalog', 'muskelgruppe', "sonstiges") ?? "Sonstiges"; } }],
   },
 };
+
+// Optimistic LookupValue writes: never re-type a label — resolve the schema
+// option instead (its label is a locale-aware getter; falls back to the key).
+// WRONG: status: { key: 'offen', label: 'Offen' }   (frozen in one language)
+// RIGHT: status: lookupOption('<appKey>', 'status', 'offen')
+export function lookupOption(app: string, field: string, key: string): LookupValue {
+  return LOOKUP_OPTIONS[app]?.[field]?.find(o => o.key === key) ?? { key, label: key };
+}
 
 export const FIELD_TYPES: Record<string, Record<string, string>> = {
   'uebungskatalog': {

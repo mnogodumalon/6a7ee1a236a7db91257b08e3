@@ -1,35 +1,38 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useState, useEffect, useRef } from 'react';
-import ChatWidget from '@/components/ChatWidget';
-import { ActionCodeDrawer } from '@/components/ActionCodeDrawer';
-import { ActionInputDialog } from '@/components/ActionInputDialog';
-import { ActionsSidebar } from '@/components/ActionsSidebar';
+import { createPortal } from 'react-dom';
 import { IntentsNav } from '@/components/IntentsNav';
-import { PublicPagesNav } from '@/components/PublicPagesNav';
-import { useActions } from '@/context/ActionsContext';
 import { Button } from '@/components/ui/button';
 import { VersionCheck } from '@/components/VersionCheck';
+import { PlanNotice } from '@/components/PlanNotice';
+// Sprachwechsel kommt aus der Plattform-Topnav: sie schreibt <html lang>,
+// src/i18n beobachtet das Attribut und LocaleGate remountet den Baum.
+import { t, appgroupLabel } from '@/i18n';
+import { EMBEDDED, shellFooter } from '@/lib/host';
 
-const APP_TITLE = 'FitTrack';
 const APP_ID = '6a7ee1200fc9e82cd22e9eb1';
 const APPGROUP_ID = '6a7ee1a236a7db91257b08e3';
 
-const IS_EMBED = new URLSearchParams(window.location.search).has('embed') || window.navigator.userAgent.startsWith('LivingAppsMobile');
+// inside the platform's app shell the chrome is the shell's (lib/host.ts)
+const IS_EMBED = EMBEDDED || new URLSearchParams(window.location.search).has('embed') || window.navigator.userAgent.startsWith('LivingAppsMobile');
 
-// Die la-Widgets lesen ihre UI-Sprache aus <html lang>; die statische
-// index.html steht auf "en" — die App-Sprache kennt nur der Generator.
-// Modul-Top-Level, damit es vor dem ersten Widget-Render gesetzt ist.
-document.documentElement.lang = 'de';
+// Workbench nav row → the routes it stands for, with their subroutes (routes in App.tsx).
+// „Öffentliche Seiten“: the workbench page (0.0.690) and the older admin page, which stays.
+const WORKBENCH_ROWS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['la-klar-files-nav', ['dateien']],
+  ['la-klar-tools-nav', ['werkzeuge']],
+  ['la-klar-public-pages-nav', ['oeffentliche-seiten', 'verwaltung/oeffentliche-seiten']],
+];
 
 export function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { inputFormAction, inputFormOptions, submitActionInputs, cancelInputForm } = useActions();
   const [authError, setAuthError] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
+  const [embeddedFooter] = useState(() => shellFooter());
   const dashboardLinkRef = useRef<HTMLElement>(null);
-  useEffect(() => { document.title = APP_TITLE; }, []);
+  useEffect(() => { if (!EMBEDDED) document.title = appgroupLabel(); }, []);
   useEffect(() => {
     const handler = () => setAuthError(true);
     window.addEventListener('auth-error', handler);
@@ -78,9 +81,9 @@ export function Layout() {
         style.setAttribute('data-here', '');
         sr.appendChild(style);
       }
-      // #d24601 = text-action-orange-dark der Widget-Library (here-Optik)
+      // --nav-here = klar color-text-brand-primary (here-Optik); the hex is only the fallback before index.css loads
       style.textContent = onDashboard
-        ? 'a { color: #d24601 !important; font-weight: 500; cursor: default; }'
+        ? 'a { color: var(--nav-here, #c94300) !important; font-weight: 500; cursor: default; }'
         : '';
       return true;
     };
@@ -89,6 +92,38 @@ export function Layout() {
     return () => window.clearInterval(timer);
   }, [onDashboard]);
 
+  // Workbench rows (PLAN Q4, O7): the host sets `active`, the row only renders
+  // it — the same rule as the platform shell, which has a content widget for
+  // it; here Layout is the host. Imperative (toggleAttribute) like the shell:
+  // the rows are custom elements of the embeds, not React's.
+  const section = location.pathname.replace(/^\/+/, '');
+  useEffect(() => {
+    for (const [tag, paths] of WORKBENCH_ROWS) {
+      const here = paths.some(path => section === path || section.startsWith(`${path}/`));
+      for (const el of document.querySelectorAll(tag)) el.toggleAttribute('active', here);
+    }
+  }, [section]);
+
+  // Links inside the Klar elements' shadow DOM ask first (cancelable
+  // nav:action-request {meta:{href}}, bubbles + composed) and only navigate
+  // themselves when nobody answers. Hash links of this SPA become a router
+  // navigation (no reload of the chrome), and on mobile the drawer closes after
+  // a row was chosen, like IntentsNav does.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const href = (e as CustomEvent<{ meta?: { href?: string } }>).detail?.meta?.href;
+      if (typeof href !== 'string' || !href.startsWith('#/')) return;
+      e.preventDefault();
+      navigate(href.slice(1));
+      if (window.matchMedia('(max-width: 767.98px)').matches) {
+        const drawer = e.composedPath().find((n): n is HTMLElement => n instanceof HTMLElement && n.localName === 'la-drawer');
+        drawer?.setAttribute('collapsed', '');
+      }
+    };
+    document.addEventListener('nav:action-request', handler);
+    return () => document.removeEventListener('nav:action-request', handler);
+  }, [navigate]);
+
   return (
     // Der body ist das App-Frame-Grid (Vorgabe Widget-Team, s. index.css):
     // top/left/center-Areas. #root und dieser Wrapper sind display:contents,
@@ -96,7 +131,11 @@ export function Layout() {
     // Area-Zuordnung von Header/Drawer liegt in index.css.
     <div className="contents">
       {!IS_EMBED && (
-        <la-header-bar-widget title={APP_TITLE} app-id={APP_ID}>
+        <la-header-bar-widget title={appgroupLabel()} app-id={APP_ID}>
+          {/* „Assistent“ (PLAN C9, E13): opens the chat — in the dock on the
+              workbench pages, floating under the switch everywhere else. The
+              header's slot `actions`, as in the platform shell. */}
+          <la-klar-assistant-toggle slot="actions" appgroup-id={APPGROUP_ID} />
           {/* app-id auch am Menü selbst: erst mit eigenem App-Kontext zeigt
               es die Einstellungs-Sektion (Benutzerverwaltung, Datenansicht,
               Klar KI, App kopieren, Anleitung, Struktur). */}
@@ -127,74 +166,92 @@ export function Layout() {
           mit Hover-Peek. Mobil ein Fixed-Overlay (verlässt das Grid). */}
       {!IS_EMBED && (
         <la-drawer ref={drawerRef}>
-          {/* Darstellung-Umschalter — identisch zur Datenverwaltung: der
-              Dashboard-Eintrag (la-dashboard-link-widget) und die App-Liste
-              der Gruppe (la-app-group-nav-widget → /gateway-Listenseiten). */}
-          <la-nav-section type="secondary" label="Darstellung">
+          {/* Inhalte — the platform shell's groups (PLAN C1, react-webcomponents
+              apps/shell/index.html): the dashboard entry (la-dashboard-link-widget),
+              the app list of the group (la-app-group-nav-widget → /gateway list
+              pages) and the Workbench row „Dateien“ (actions-agent embed). The
+              Klar rows decide label, link, badge and `hidden` themselves; Layout
+              only sets `active` (effect above). */}
+          <la-nav-section type="secondary" label={t('content_section')}>
             <la-dashboard-link-widget ref={dashboardLinkRef} app-id={APP_ID} />
             {/* dense = kleinere Unterpunkt-Schrift (setzt --la-nav-text-size
                 im Sektions-Shadow) — exakt wie die Datenverwaltung im Gateway. */}
-            <la-nav-section type="primary" label="Datenverwaltung" icon="IconMenu2" dense="">
+            <la-nav-section type="primary" label={t('data_management')} icon="IconMenu2" dense="">
               <la-app-group-nav-widget group-id={APPGROUP_ID} />
             </la-nav-section>
+            <la-klar-files-nav appgroup-id={APPGROUP_ID} />
           </la-nav-section>
 
-          {/* Aktionen-Sektion (Figma-Muster): alles, was man TUN kann —
-              Abläufe und Öffentliche Seiten als aufklappbare Gruppen
-              (starten zu), Werkzeuge als schlichter Eintrag (öffnet den
-              ActionsDrawer), dann die Version als Meta-Zeile. Klar Lab und
-              die Entwickler/Beta-Toggles stecken im Versions-Panel. */}
-          <la-nav-section type="secondary" label="Aktionen">
-            <IntentsNav />
-            <ActionsSidebar />
-            <PublicPagesNav />
-            <div className="pt-2">
+          {/* Produktivität: the flows, then the Workbench rows „Werkzeuge“
+              (actions-agent embed) and „Öffentliche Seiten“ (claude-service
+              embed). The flows stay this dashboard's own IntentsNav (PLAN C8:
+              one row per flow, 'Abläufe verwalten', 'Deine Anwendung'), folded
+              into a primary section like the Datenverwaltung — the shell shows
+              the same flows as the expandable row la-klar-flows-nav. */}
+          <la-nav-section type="secondary" label={t('productivity_section')}>
+            <la-nav-section type="primary" label={t('intents_heading')} icon="IconRoute" dense="">
+              <IntentsNav />
+            </la-nav-section>
+            <la-klar-tools-nav appgroup-id={APPGROUP_ID} />
+            <la-klar-public-pages-nav appgroup-id={APPGROUP_ID} />
+          </la-nav-section>
+
+          {/* Sticky Footer, ganz unten: die Version als Meta-Zeile (kein
+              Plattform-Gegenstück; Klar Lab und die Entwickler/Beta-Toggles
+              stecken im Versions-Panel), darunter die dünne Rechtszeile
+              (Figma-Muster). Relative Pfade, damit die Plattform-Seiten auf
+              jedem Host stimmen. */}
+          <div slot="footer" className="border-t border-sidebar-border">
+            <div className="px-2 pt-2">
               <VersionCheck />
             </div>
-          </la-nav-section>
-
-          {/* Sticky Footer = dünne Meta-Zeile (Figma-Muster). Relative
-              Pfade, damit die Plattform-Seiten auf jedem Host stimmen. */}
-          <div slot="footer" className="flex flex-wrap gap-x-4 gap-y-1 border-t border-sidebar-border py-3 text-sm font-medium text-muted-foreground">
-            <a href="/impressum.htm" className="hover:text-foreground transition-colors">Impressum</a>
-            <a href="/datenschutz.htm" className="hover:text-foreground transition-colors">Datenschutz</a>
-            <a href="/apps.htm" className="hover:text-foreground transition-colors">LivingApps</a>
+            <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 py-3 text-sm font-medium text-muted-foreground">
+              <a href="/impressum.htm" className="hover:text-foreground transition-colors">{t('legal_imprint')}</a>
+              <a href="/datenschutz.htm" className="hover:text-foreground transition-colors">{t('legal_privacy')}</a>
+              <a href="/apps.htm" className="hover:text-foreground transition-colors">LivingApps</a>
+            </div>
           </div>
         </la-drawer>
       )}
 
-      <div className="[grid-area:center] min-w-0">
-        <main className={`max-w-screen-2xl ${IS_EMBED ? "p-2 lg:p-4" : "p-6 lg:p-8"}`}>
+      {/* Inside the app shell the sidebar is the shell's. The version row keeps its
+          place in the sidebar's foot there, for as long as the dashboard stands
+          (lib/host.ts shellFooter) — it is the dashboard's, not the application's. */}
+      {EMBEDDED && embeddedFooter && createPortal(
+        <div className="px-2 py-2"><VersionCheck /></div>, // no line of its own: the shell's foot draws one (two stood there live, 21.12.)
+        embeddedFooter,
+      )}
+
+      {/* center = eigener Scroll-Container (min-h-0 + overflow-y-auto, wie
+          <main> auf den Plattform-Seiten); der Drawer links bleibt stehen. */}
+      <div className="[grid-area:center] min-w-0 min-h-0 overflow-y-auto">
+        {/* --la-page-vpadding / --la-page-hpadding = the padding; the workbench
+            pages' dock (WorkbenchPage.tsx) cancels it to sit flush, as in the shell. */}
+        <main className={`max-w-screen-2xl ${IS_EMBED ? "p-2 lg:p-4 [--la-page-vpadding:0.5rem] lg:[--la-page-vpadding:1rem] [--la-page-hpadding:0.5rem] lg:[--la-page-hpadding:1rem]" : "p-6 lg:p-8 [--la-page-vpadding:1.5rem] lg:[--la-page-vpadding:2rem] [--la-page-hpadding:1.5rem] lg:[--la-page-hpadding:2rem]"}`}>
           {authError ? (
             <div className="flex flex-col items-center justify-center py-24 gap-4">
               <div className="w-12 h-12 rounded-2xl bg-destructive/10 flex items-center justify-center">
                 <IconAlertCircle size={22} className="text-destructive" />
               </div>
               <div className="text-center">
-                <h3 className="font-semibold text-foreground mb-1">Du bist nicht angemeldet.</h3>
+                <h3 className="font-semibold text-foreground mb-1">{t('auth_error_title')}</h3>
               </div>
               <Button variant="outline" size="sm" onClick={() => {
                 window.location.href = `${window.location.origin}/login.htm?cugCoUrl=${encodeURIComponent(window.location.href)}`;
-              }}>Anmelden</Button>
+              }}>{t('auth_login_button')}</Button>
             </div>
           ) : (
-            <Outlet />
+            <>
+              {location.pathname === '/' && <PlanNotice />}
+              <Outlet />
+            </>
           )}
         </main>
       </div>
 
-      <ChatWidget />
-      <ActionCodeDrawer />
-
-      {inputFormAction && inputFormAction.metadata?.input_schema && (
-        <ActionInputDialog
-          action={inputFormAction}
-          schema={inputFormAction.metadata.input_schema}
-          options={inputFormOptions}
-          onSubmit={(inputs, files) => submitActionInputs(inputFormAction, inputs, files)}
-          onCancel={cancelInputForm}
-        />
-      )}
+      {/* The assistant element (<la-klar-assistant>) mounts in App.tsx,
+          OUTSIDE LocaleGate — its keyed remounts must not tear the element
+          down mid-chat. */}
     </div>
   );
 }

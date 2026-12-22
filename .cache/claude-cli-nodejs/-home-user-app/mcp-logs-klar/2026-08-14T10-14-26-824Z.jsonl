@@ -1,6 +1,0 @@
-{"debug":"Calling MCP tool: build_intent_pages","timestamp":"2026-08-14T10:14:51.134Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}
-{"error":"No flows given — pass one entry per intent page.","timestamp":"2026-08-14T10:14:51.145Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}
-{"debug":"Tool 'build_intent_pages' failed after 0s: No flows given — pass one entry per intent page.","timestamp":"2026-08-14T10:14:51.145Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}
-{"debug":"Calling MCP tool: build_intent_pages","timestamp":"2026-08-14T10:14:59.962Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}
-{"debug":"Tool 'build_intent_pages' still running (30s elapsed)","timestamp":"2026-08-14T10:15:29.965Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}
-{"debug":"Tool 'build_intent_pages' completed successfully in 58s","timestamp":"2026-08-14T10:15:58.671Z","sessionId":"b6f12ec5-8ccc-45ab-8bbf-a5b3ab880503","cwd":"/home/user/app"}

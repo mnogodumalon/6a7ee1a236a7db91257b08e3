@@ -14,7 +14,7 @@
  *  ✓ useState<TrainingstagbuchDialogDefaults | undefined>(undefined)
  */
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import type { Trainingstagbuch, Uebungskatalog } from '@/types/app';
+import type { Trainingstagbuch, Uebungskatalog, CreateTrainingstagbuch } from '@/types/app';
 import { APP_IDS } from '@/types/app';
 import { extractRecordId, createRecordUrl, cleanFieldsForApi, getUserProfile, LivingAppsService } from '@/services/livingAppsService';
 import {
@@ -25,9 +25,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { ComputedContext } from '@/config/form-enhancements/types';
-import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef } from '@/config/form-enhancements/types';
+import { applyFieldOrder, flattenFieldOrder, applyDefaults, evalComputed, numberInputProps, clampNumberValue, classifyComputed, extractApplookupRefs, mergeApplookupRefs, resolveApplookupRef, dialogLabel, dropHidden } from '@/config/form-enhancements/types';
 import { formEnhancements, computedDeps, computedApplookupRefs } from '@/config/form-enhancements/Trainingstagbuch';
 import { AttachmentsSection } from '@/components/AttachmentsSection';
+import { requiredMessage } from '@/lib/journey/messages';
+import { displayNameOf } from '@/lib/journey/rules';
+import { t, appLabel, fieldLabel, lookupLabel, localeTag, CURRENCY } from '@/i18n';
 import { Textarea } from '@/components/ui/textarea';
 import { Combobox } from '@/components/Combobox';
 import { UebungskatalogDialog } from '@/components/dialogs/UebungskatalogDialog';
@@ -105,6 +108,9 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
     setCreateUebungskatalogInitial(q);
     setCreateUebungskatalogOpen(true);
   }
+  // Fields the plan assigns to a tool (empty without a plan).
+  const SYSTEM_ASSIGNED: string[] = [];
+  const PLAN_CREATE_PRESETS: Partial<CreateTrainingstagbuch> = {};
   const [showErrors, setShowErrors] = useState(false);
   const REQUIRED_FIELDS = ['uebung', 'datum_uhrzeit', 'gewicht_kg', 'wiederholungen'] as const;
   const missingRequired = REQUIRED_FIELDS.filter(k => {
@@ -161,7 +167,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
 
   useEffect(() => {
     if (open) {
-      setFields(applyDefaults(normalizedDefaults ?? {}, formEnhancements.defaults) as Partial<Trainingstagbuch['fields']>);
+      setFields(applyDefaults({ ...(recordId ? {} : normalizeDefaults(PLAN_CREATE_PRESETS)), ...(normalizedDefaults ?? {}) }, formEnhancements.defaults) as Partial<Trainingstagbuch['fields']>);
       setPreview(null);
       setScanSuccess(false);
       setAiText('');
@@ -218,7 +224,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
       await onSubmit(clean as Trainingstagbuch['fields']);
       onClose();
     } catch (err) {
-      setSubmitError(err instanceof Error && err.message ? err.message : 'Speichern fehlgeschlagen.');
+      setSubmitError(err instanceof Error && err.message ? err.message : t('submit_error'));
     } finally {
       setSaving(false);
     }
@@ -290,7 +296,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
       setScanSuccess(true);
       setTimeout(() => setScanSuccess(false), 3000);
     } catch (err) {
-      console.error('Scan fehlgeschlagen:', err);
+      console.error(`${t('scan_error')}:`, err);
       alert(err instanceof Error ? err.message : String(err));
     } finally {
       setScanning(false);
@@ -325,94 +331,108 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
     }
   }, []);
 
-  const DIALOG_INTENT = defaultValues ? 'Trainingstagbuch bearbeiten' : 'Trainingstagbuch hinzufügen';
+  // EDIT is a record, not a prefill: openCreate(defaults) used to read „bearbeiten“
+  // (acceptance 4, L-42) because the title keyed on defaultValues
+  const DIALOG_INTENT = recordId
+    ? (formEnhancements.title?.edit ?? t('edit_entity', { entity: appLabel('trainingstagbuch') }))
+    : (formEnhancements.title?.create ?? t('new_entity', { entity: appLabel('trainingstagbuch') }));
+  // the dialog's word for a field — the config may rename it (S-3)
+  const labelFor = (k: string) => dialogLabel(formEnhancements, k, fieldLabel('trainingstagbuch', k));
 
   const fieldBlocks: Record<string, React.ReactNode> = {
     'uebung': (
       <div key="uebung" className="space-y-1.5">
-        <Label htmlFor="uebung">Übung <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="uebung">{labelFor('uebung')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Combobox
           id="uebung"
-          placeholder="Welche Übung trainierst du?"
+          placeholder=""
           items={uebungskatalogListAll.map(r => ({
             id: r.record_id,
-            label: String(r.fields.name ?? r.record_id),
+            label: displayNameOf('uebungskatalog', r.fields as Record<string, unknown>) || r.record_id,
           }))}
           value={extractRecordId(fields.uebung)}
           onChange={id => setFields(f => ({ ...f, uebung: id ? createRecordUrl(APP_IDS.UEBUNGSKATALOG, id) : undefined }))}
-          searchPlaceholder="Suchen…"
-          emptyText="Kein Treffer"
           onCreateNew={(q) => openCreateUebungskatalog("uebung", q)}
-          createLabel="Neu in Übungskatalog"
+          createLabel={t('create_in', { entity: appLabel('uebungskatalog') })}
         />
         {showErrors && !fields.uebung && (
-          <p className="text-xs text-destructive mt-1">Pflichtfeld</p>
+          <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('trainingstagbuch', 'uebung')}</p>
         )}
       </div>
     ),
     'datum_uhrzeit': (
       <div key="datum_uhrzeit" className="space-y-1.5">
-        <Label htmlFor="datum_uhrzeit">Datum & Uhrzeit <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="datum_uhrzeit">{labelFor('datum_uhrzeit')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <DatePicker
           id="datum_uhrzeit"
-          placeholder="Wann war der Trainingsatz?"
+          placeholder=""
           mode="datetime"
           value={fields.datum_uhrzeit ?? null}
           onChange={v => setFields(f => ({ ...f, datum_uhrzeit: v ?? undefined }))}
           required
         />
         {showErrors && !fields.datum_uhrzeit && (
-          <p className="text-xs text-destructive mt-1">Pflichtfeld</p>
+          <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('trainingstagbuch', 'datum_uhrzeit')}</p>
         )}
       </div>
     ),
     'gewicht_kg': (
       <div key="gewicht_kg" className="space-y-1.5">
-        <Label htmlFor="gewicht_kg">Gewicht (kg) <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="gewicht_kg">{labelFor('gewicht_kg')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="gewicht_kg"
           type="number"
+          inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'gewicht_kg')}
-          placeholder="z. B. 80"
+          placeholder=""
           value={fields.gewicht_kg !== undefined ? fields.gewicht_kg : (computedValues['gewicht_kg'] ?? '')}
           onChange={e => setFields(f => ({ ...f, gewicht_kg: clampNumberValue(formEnhancements, 'gewicht_kg', e.target.value) }))}
         />
         {showErrors && !fields.gewicht_kg && (
-          <p className="text-xs text-destructive mt-1">Pflichtfeld</p>
+          <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('trainingstagbuch', 'gewicht_kg')}</p>
         )}
       </div>
     ),
     'wiederholungen': (
       <div key="wiederholungen" className="space-y-1.5">
-        <Label htmlFor="wiederholungen">Wiederholungen (Reps) <span className="text-destructive" aria-hidden="true">*</span></Label>
+        <Label htmlFor="wiederholungen">{labelFor('wiederholungen')} <span className="text-destructive" aria-hidden="true">*</span></Label>
         <Input
           id="wiederholungen"
           type="number"
+          inputMode="decimal"
           step="any"
           {...numberInputProps(formEnhancements, 'wiederholungen')}
-          placeholder="z. B. 10"
+          placeholder=""
           value={fields.wiederholungen !== undefined ? fields.wiederholungen : (computedValues['wiederholungen'] ?? '')}
           onChange={e => setFields(f => ({ ...f, wiederholungen: clampNumberValue(formEnhancements, 'wiederholungen', e.target.value) }))}
         />
         {showErrors && !fields.wiederholungen && (
-          <p className="text-xs text-destructive mt-1">Pflichtfeld</p>
+          <p className="text-xs text-destructive mt-1" role="alert">{requiredMessage('trainingstagbuch', 'wiederholungen')}</p>
         )}
       </div>
     ),
     'satz_notiz': (
       <div key="satz_notiz" className="space-y-1.5">
-        <Label htmlFor="satz_notiz">Notiz zum Satz</Label>
+        <Label htmlFor="satz_notiz">{labelFor('satz_notiz')}</Label>
         <Input
           id="satz_notiz"
-          placeholder="Wie ging dir der Satz? Schwierigkeitsgrad, Pause..."
+          placeholder=""
           value={fields.satz_notiz ?? ''}
           onChange={e => setFields(f => ({ ...f, satz_notiz: e.target.value }))}
         />
       </div>
     ),
   };
-  const orderedFields = applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder);
+  // Fields this dialog never shows: the config's `hidden` and the fields the
+  // OVERVIEW changes with its own button (plan.dashboard.writes, how: button —
+  // a control, not a form value; S-3). A required field stays visible.
+  const DASHBOARD_BUTTON_FIELDS: string[] = [];
+  const ALWAYS_SHOWN: string[] = ['uebung', 'datum_uhrzeit', 'gewicht_kg', 'wiederholungen'];
+  // the values the plan's create flow sets itself (fixed:…): preset on create and
+  // not asked — the dialog is the record's door, the flow's rule still holds (S-12)
+  const HIDDEN = new Set<string>([...(formEnhancements.hidden ?? []), ...DASHBOARD_BUTTON_FIELDS, ...(recordId ? [] : Object.keys(PLAN_CREATE_PRESETS))].filter(k => !ALWAYS_SHOWN.includes(k)));
+  const orderedFields = dropHidden(applyFieldOrder(Object.keys(fieldBlocks), formEnhancements.fieldOrder), HIDDEN);
   const orderedFieldsKey = orderedFields.map((it) => typeof it === 'string' ? it : it.row.join('+')).join(',');
 
   // Render-Modell für Computed-Felder:
@@ -480,9 +500,9 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
     // Backend-Feld mit €-Label ODER virtueller Computed-Key, dessen Name nach Geld aussieht.
     const looksLikeCurrency = CURRENCY_KEYS.has(k) || /(?:kosten|preis|betrag|gesamt|netto|brutto|summe|mwst|rabatt|anzahlung|umsatz|saldo)/i.test(k);
     if (looksLikeCurrency) {
-      return n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return n.toLocaleString(localeTag(), { style: 'currency', currency: CURRENCY, minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
-    return n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    return n.toLocaleString(localeTag(), { maximumFractionDigits: 2 });
   }
 
   return (
@@ -504,14 +524,14 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
               }`}
             >
               <IconSparkles className={`h-3.5 w-3.5 ${aiOpen ? '' : 'text-primary'}`} />
-              <span className="hidden sm:inline">KI-Ausfüllen</span>
+              <span className="hidden sm:inline">{t('smart_fill')}</span>
               <IconChevronDown className={`h-3 w-3 transition-transform ${aiOpen ? 'rotate-180' : ''}`} />
             </button>
           )}
         </DialogHeader>
         {enablePhotoScan && aiOpen && (
           <div id="ai-fill-panel" className="border-b bg-muted/20 px-6 py-4 space-y-3">
-            <p className="text-xs text-muted-foreground">Versteht Fotos, Dokumente und Text und füllt alles für dich aus</p>
+            <p className="text-xs text-muted-foreground">{t('scan_header_sub')}</p>
             <div className="flex items-start gap-2 pl-0.5">
               <Checkbox
                 id="ai-use-personal-info"
@@ -521,21 +541,21 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
               />
               <span className="text-xs text-muted-foreground leading-snug">
                 <Label htmlFor="ai-use-personal-info" className="text-xs font-normal text-muted-foreground cursor-pointer inline">
-                  KI-Assistent darf zusätzlich Informationen zu meiner Person verwenden
+                  {t('useinfo_label')}
                 </Label>
                 {' '}
                 <button type="button" onClick={handleShowProfileInfo} className="text-xs text-primary hover:underline whitespace-nowrap">
-                  {profileLoading ? 'Lade...' : '(mehr Infos)'}
+                  {profileLoading ? t('useinfo_loading') : `(${t('useinfo_more')})`}
                 </button>
               </span>
             </div>
             {showProfileInfo && (
               <div className="rounded-md border bg-muted/50 p-2 text-xs max-h-40 overflow-y-auto">
-                <p className="font-medium mb-1">Folgende Infos über dich können von der KI genutzt werden:</p>
+                <p className="font-medium mb-1">{t('profile_preamble')}</p>
                 {profileData ? Object.values(profileData).map((v, i) => (
                   <span key={i}>{i > 0 && ", "}{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
                 )) : (
-                  <span className="text-muted-foreground">Profil konnte nicht geladen werden</span>
+                  <span className="text-muted-foreground">{t('useinfo_error')}</span>
                 )}
               </div>
             )}
@@ -553,7 +573,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                 ${scanning
                   ? 'border-primary/40 bg-primary/5'
                   : scanSuccess
-                    ? 'border-green-500/40 bg-green-50/50 dark:bg-green-950/20'
+                    ? 'border-success/40 bg-success/5'
                     : dragOver
                       ? 'border-primary bg-primary/10 scale-[1.01]'
                       : 'border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50'
@@ -566,18 +586,18 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                     <IconLoader2 className="h-7 w-7 text-primary animate-spin" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium">KI analysiert...</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Felder werden automatisch ausgefüllt</p>
+                    <p className="text-sm font-medium">{t('scan_analyzing')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('scan_analyzing_sub')}</p>
                   </div>
                 </div>
               ) : scanSuccess ? (
                 <div className="flex flex-col items-center justify-center py-8 gap-3">
-                  <div className="h-14 w-14 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                    <IconCircleCheck className="h-7 w-7 text-green-600 dark:text-green-400" />
+                  <div className="h-14 w-14 rounded-full bg-success/10 flex items-center justify-center">
+                    <IconCircleCheck className="h-7 w-7 text-success" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium text-green-700 dark:text-green-400">Felder ausgefüllt!</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Prüfe die Werte und passe sie ggf. an</p>
+                    <p className="text-sm font-medium text-success">{t('scan_success')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('scan_success_sub')}</p>
                   </div>
                 </div>
               ) : (
@@ -586,7 +606,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                     <IconPhotoPlus className="h-7 w-7 text-primary/70" />
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-medium">Foto oder Dokument hierher ziehen oder auswählen</p>
+                    <p className="text-sm font-medium">{t('scan_upload')}</p>
                   </div>
                 </div>
               )}
@@ -610,11 +630,11 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
             <div className="grid grid-cols-3 gap-2">
               <Button type="button" variant="outline" size="sm" className="h-10 text-xs" disabled={scanning}
                 onClick={e => { e.stopPropagation(); cameraInputRef.current?.click(); }}>
-                <IconCamera className="h-3.5 w-3.5 mr-1" />Kamera
+                <IconCamera className="h-3.5 w-3.5 mr-1" />{t('scan_camera_btn')}
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-10 text-xs" disabled={scanning}
                 onClick={e => { e.stopPropagation(); fileInputRef.current?.click(); }}>
-                <IconUpload className="h-3.5 w-3.5 mr-1" />Foto wählen
+                <IconUpload className="h-3.5 w-3.5 mr-1" />{t('scan_file_btn')}
               </Button>
               <Button type="button" variant="outline" size="sm" className="h-10 text-xs" disabled={scanning}
                 onClick={e => {
@@ -625,13 +645,13 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                     setTimeout(() => { if (fileInputRef.current) fileInputRef.current.accept = 'image/*,application/pdf'; }, 100);
                   }
                 }}>
-                <IconFileText className="h-3.5 w-3.5 mr-1" />Dokument
+                <IconFileText className="h-3.5 w-3.5 mr-1" />{t('scan_doc_btn')}
               </Button>
             </div>
 
             <div className="relative">
               <Textarea
-                placeholder="Text eingeben oder einfügen, z.B. Notizen, E-Mails, Beschreibungen..."
+                placeholder={t('scan_text_placeholder')}
                 value={aiText}
                 onChange={e => {
                   setAiText(e.target.value);
@@ -659,7 +679,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                     if (text) setAiText(prev => prev ? prev + '\n' + text : text);
                   } catch {}
                 }}
-                title="Paste"
+                title={t('paste')}
               >
                 <IconClipboard className="h-4 w-4" />
               </button>
@@ -673,7 +693,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
                 disabled={scanning}
                 onClick={() => handleAiExtract()}
               >
-                <IconSparkles className="h-3.5 w-3.5 mr-1.5" />Analysieren
+                <IconSparkles className="h-3.5 w-3.5 mr-1.5" />{t('scan_text_analyze')}
               </Button>
             )}
           </div>
@@ -685,9 +705,25 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
               const renderField = (k: string) => {
                 const inlineHints = computedLayout.anchors[k] ?? [];
                 const refs = applookupRefs[k] ?? [];
+                // A field the plan gives to a TOOL. On CREATE it is not shown
+                // at all — the value does not exist yet and typing one only
+                // gets overwritten. On EDIT it stays a normal input with a
+                // note: when a tool could not compose its value (a missing
+                // ingredient), this is the only place to repair the record.
+                if (SYSTEM_ASSIGNED.includes(k) && !recordId) {
+                  return (
+                    <div key={k} className="space-y-1.5 min-w-0">
+                      <Label>{labelFor(k)}</Label>
+                      <p className="text-sm text-muted-foreground">{t('assigned_by_system')}</p>
+                    </div>
+                  );
+                }
                 return (
                   <div key={k} className="space-y-1.5 min-w-0">
                     {fieldBlocks[k]}
+                    {SYSTEM_ASSIGNED.includes(k) && (
+                      <p className="text-xs text-muted-foreground">{t('assigned_by_system')}</p>
+                    )}
                     {refs.map(({ lookupKey }) => {
                       // Show the live numeric value the formula will pull from
                       // the selected lookup target (e.g. "Monatspreis: 34,90 €"
@@ -768,7 +804,7 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
             {showErrors && missingRequired.length > 0 && (
               <p className="text-xs text-destructive flex items-center gap-1.5" role="alert">
                 <IconAlertCircle className="h-3.5 w-3.5 shrink-0" />
-                Bitte fülle die markierten Pflichtfelder aus.
+                {t('missing_required')}
               </p>
             )}
             {recordId && (
@@ -784,13 +820,13 @@ export function TrainingstagbuchDialog({ open, onClose, onSubmit, defaultValues,
             </div>
           )}
           <DialogFooter className="sticky bottom-0 border-t bg-background/95 backdrop-blur px-6 py-3 gap-2 max-sm:flex-row">
-            <Button type="button" variant="outline" onClick={onClose} className="max-sm:h-12 max-sm:flex-1 max-sm:text-base">Abbrechen</Button>
+            <Button type="button" variant="outline" onClick={onClose} className="max-sm:h-12 max-sm:flex-1 max-sm:text-base">{t('cancel')}</Button>
             <Button
               type="submit"
               className="max-sm:h-12 max-sm:flex-1 max-sm:text-base"
               disabled={saving || !isDirty || (showErrors && missingRequired.length > 0)}
             >
-              {saving ? 'Speichern...' : defaultValues ? 'Speichern' : 'Erstellen'}
+              {saving ? t('saving') : defaultValues ? t('save') : t('create')}
             </Button>
           </DialogFooter>
         </form>

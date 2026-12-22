@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { de } from 'date-fns/locale';
-import { format, isValid, parse } from 'date-fns';
+import { format, isValid, parse, parseISO } from 'date-fns';
 import { IconCalendar, IconClock, IconX } from '@tabler/icons-react';
+import { dateFnsLocale, t } from '@/i18n';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -29,7 +29,11 @@ const DATETIME_FMT = "yyyy-MM-dd'T'HH:mm";
 function parseValue(raw: string | null | undefined, mode: Mode): Date | null {
   if (!raw) return null;
   const parsed = parse(raw, mode === 'datetime' ? DATETIME_FMT : DATE_FMT, new Date());
-  return isValid(parsed) ? parsed : null;
+  if (isValid(parsed)) return parsed;
+  // what the platform stores is not always the input's form: a day without a time in a
+  // date-time field, or seconds („2026-11-06T18:30:00“) — the edit dialog showed it EMPTY (Bau 14)
+  const iso = parseISO(raw);
+  return isValid(iso) ? iso : null;
 }
 
 function formatValue(date: Date, mode: Mode): string {
@@ -43,7 +47,7 @@ function formatLabel(date: Date, mode: Mode): string {
   const showYear = date.getFullYear() !== new Date().getFullYear();
   const hasTime = mode === 'datetime' && (date.getHours() !== 0 || date.getMinutes() !== 0);
   const dateFmt = showYear ? "EEE, d. MMM yyyy" : "EEE, d. MMM";
-  const datePart = format(date, dateFmt, { locale: de });
+  const datePart = format(date, dateFmt, { locale: dateFnsLocale() });
   return hasTime ? `${datePart} · ${format(date, "HH:mm")}` : datePart;
 }
 
@@ -80,7 +84,7 @@ export function DatePicker({
   if (isTouchDevice) {
     // Empty string falls back to the format hint so the input never looks
     // blank before the AI sub-agent has filled the placeholder marker.
-    const ph = placeholder || (mode === 'datetime' ? 'tt.mm.jjjj, hh:mm' : 'tt.mm.jjjj');
+    const ph = placeholder || (mode === 'datetime' ? t('date_hint_datetime') : t('date_hint_date'));
     // iOS Safari sizes a native <input type=date> to the intrinsic width of its
     // ::-webkit-datetime-edit (~150px) and ignores width / max-width / min-width
     // entirely — the BOX itself grows, so in a narrow grid column the field
@@ -95,12 +99,12 @@ export function DatePicker({
     // Result: the date field reads as a plain value box, identical to the text
     // inputs around it. Tapping still opens the native picker on touch devices.
     return (
-      <div className={`relative flex h-9 max-sm:h-11 w-full min-w-0 max-w-full items-center overflow-hidden rounded-md border bg-transparent dark:bg-input/30 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px] ${invalid ? 'border-destructive' : 'border-input'}`}>
+      <div className={`relative flex h-9 max-sm:h-11 w-full min-w-0 max-w-full items-center overflow-hidden rounded-md border bg-transparent scheme-dark:bg-input/30 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px] ${invalid ? 'border-destructive' : 'border-input'}`}>
         <input
           id={id}
           type={mode === 'datetime' ? 'datetime-local' : 'date'}
           step={mode === 'datetime' ? 60 : undefined}
-          value={value ?? ''}
+          value={date ? formatValue(date, mode) : (value ?? '')}
           min={min}
           max={max}
           required={required}
@@ -151,6 +155,11 @@ export function DatePicker({
 
   const minDate = min ? parseValue(min, 'date') ?? undefined : undefined;
   const maxDate = max ? parseValue(max, 'date') ?? undefined : undefined;
+  // Month and year are dropdowns, not only prev/next arrows: a birth date or
+  // a contract start decades back is otherwise hundreds of clicks away. The
+  // year range follows min/max when given, else 1900 … ten years ahead.
+  const startMonth = minDate ?? new Date(1900, 0, 1);
+  const endMonth = maxDate ?? new Date(new Date().getFullYear() + 10, 11, 31);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -161,14 +170,14 @@ export function DatePicker({
           type="button"
           aria-invalid={invalid || undefined}
           style={{ minWidth: 0 }}
-          className={`flex h-9 max-sm:h-11 w-full min-w-0 max-w-full items-center gap-2 rounded-md border bg-transparent dark:bg-input/30 px-3 py-1 text-base md:text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]
+          className={`flex h-9 max-sm:h-11 w-full min-w-0 max-w-full items-center gap-2 rounded-md border bg-transparent scheme-dark:bg-input/30 px-3 py-1 text-base md:text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]
             ${invalid ? 'border-destructive' : 'border-input'}`}
         >
           {mode === 'datetime'
             ? <IconClock size={14} className="shrink-0 text-muted-foreground" />
             : <IconCalendar size={14} className="shrink-0 text-muted-foreground" />}
           <span className={`flex-1 text-left ${date ? '' : 'text-muted-foreground'}`}>
-            {date ? formatLabel(date, mode) : (placeholder || (mode === 'datetime' ? 'Datum & Uhrzeit wählen' : 'Datum wählen'))}
+            {date ? formatLabel(date, mode) : (placeholder || (mode === 'datetime' ? t('date_pick_datetime') : t('date_pick_date')))}
           </span>
           {date && (
             <span
@@ -177,7 +186,7 @@ export function DatePicker({
               onClick={clear}
               onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(null); } }}
               className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              aria-label="Datum zurücksetzen"
+              aria-label={t('date_clear')}
             >
               <IconX size={14} />
             </span>
@@ -187,8 +196,12 @@ export function DatePicker({
       <PopoverContent align="start" className="w-auto p-0">
         <Calendar
           mode="single"
-          locale={de}
+          locale={dateFnsLocale()}
           selected={date ?? undefined}
+          defaultMonth={date ?? undefined}
+          captionLayout="dropdown"
+          startMonth={startMonth}
+          endMonth={endMonth}
           onSelect={commitDate}
           disabled={
             minDate || maxDate
@@ -212,7 +225,7 @@ export function DatePicker({
                 commitTime(v, minutes);
               }}
               className="h-8 w-14 rounded-md border border-input bg-background px-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              aria-label="Stunden"
+              aria-label={t('date_hours')}
             />
             <span className="text-muted-foreground">:</span>
             <input
@@ -226,18 +239,18 @@ export function DatePicker({
                 commitTime(hours, v);
               }}
               className="h-8 w-14 rounded-md border border-input bg-background px-2 text-center text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-              aria-label="Minuten"
+              aria-label={t('date_minutes')}
             />
             <div className="ml-auto flex gap-1">
-              <Button type="button" variant="ghost" size="sm" onClick={pickToday}>Jetzt</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={pickToday}>{t('date_now')}</Button>
               <Button type="button" variant="default" size="sm" onClick={() => setOpen(false)}>OK</Button>
             </div>
           </div>
         )}
         {mode === 'date' && (
           <div className="flex items-center justify-between border-t px-3 py-2">
-            <Button type="button" variant="ghost" size="sm" onClick={pickToday}>Heute</Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(null); setOpen(false); }}>Zurücksetzen</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={pickToday}>{t('date_today')}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(null); setOpen(false); }}>{t('date_reset')}</Button>
           </div>
         )}
       </PopoverContent>

@@ -8,6 +8,8 @@
       "main": false,
       "controls": {
         "name": {
+          "kind": "textcontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee1200fc9e82cd22e9eb1/controls/name",
           "identifier": "name",
           "label": "Übungsname",
           "type": "string",
@@ -20,9 +22,12 @@
           "in_text": true,
           "in_structured_search": null,
           "in_fulltext_search": true,
-          "in_expert_search": true
+          "in_expert_search": true,
+          "translations": null
         },
         "muskelgruppe": {
+          "kind": "lookupselectcontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee1200fc9e82cd22e9eb1/controls/muskelgruppe",
           "identifier": "muskelgruppe",
           "label": "Muskelgruppe",
           "type": "lookup",
@@ -36,6 +41,7 @@
           "in_structured_search": null,
           "in_fulltext_search": true,
           "in_expert_search": true,
+          "translations": null,
           "lookup_data": {
             "brust": "Brust",
             "ruecken": "Rücken",
@@ -47,9 +53,73 @@
             "bauch": "Bauch",
             "ganzkoerper": "Ganzkörper",
             "sonstiges": "Sonstiges"
+          },
+          "lookup_items": {
+            "brust": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Brust",
+              "translations": null
+            },
+            "ruecken": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Rücken",
+              "translations": null
+            },
+            "schultern": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Schultern",
+              "translations": null
+            },
+            "bizeps": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Bizeps",
+              "translations": null
+            },
+            "trizeps": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Trizeps",
+              "translations": null
+            },
+            "beine": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Beine",
+              "translations": null
+            },
+            "gesaess": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Gesäß",
+              "translations": null
+            },
+            "bauch": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Bauch",
+              "translations": null
+            },
+            "ganzkoerper": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Ganzkörper",
+              "translations": null
+            },
+            "sonstiges": {
+              "kind": "lookupitem",
+              "url": null,
+              "label": "Sonstiges",
+              "translations": null
+            }
           }
         },
         "notizen": {
+          "kind": "textareacontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee1200fc9e82cd22e9eb1/controls/notizen",
           "identifier": "notizen",
           "label": "Hinweise zur Übung",
           "type": "string",
@@ -62,7 +132,8 @@
           "in_text": false,
           "in_structured_search": null,
           "in_fulltext_search": true,
-          "in_expert_search": true
+          "in_expert_search": true,
+          "translations": null
         }
       }
     },
@@ -72,12 +143,14 @@
       "main": false,
       "controls": {
         "uebung": {
+          "kind": "applookupselectcontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee128b2e43ecc22c352e3/controls/uebung",
           "identifier": "uebung",
           "label": "Übung",
           "type": "applookup",
           "subtype": "select",
           "fulltype": "applookup/select",
-          "description": "A reference to a LivingApp record from the target lookup app 'Übungskatalog' with the id `6a7ee1200fc9e82cd22e9eb1` (or `null`/`None`).\n\nThe field value will be a valid record URL in the form `https://ci04.ci.xist4c.de/rest/apps/6a7ee1200fc9e82cd22e9eb1/records/<record-id>` (or `null`/`None`).\n\nWhen writing, either pass a record URL through exactly as this API returned it, or send the portable relative form `/apps/6a7ee1200fc9e82cd22e9eb1/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as single-select field in HTML pages.",
+          "description": "A reference to a LivingApp record from the target lookup app 'Übungskatalog' with the id `6a7ee1200fc9e82cd22e9eb1` (or `null`/`None`).\n\nThe field value will be a valid record URL in the form `https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee1200fc9e82cd22e9eb1/records/<record-id>` (or `null`/`None`).\n\nWhen writing, either pass a record URL through exactly as this API returned it, or send the portable relative form `/apps/6a7ee1200fc9e82cd22e9eb1/records/<record-id>`. Other equivalent record-URL forms are accepted as well.\n\nDisplayed as single-select field in HTML pages.",
           "required": true,
           "in_list": true,
           "in_mobile_list": true,
@@ -85,9 +158,13 @@
           "in_structured_search": null,
           "in_fulltext_search": true,
           "in_expert_search": true,
-          "lookup_app": "https://ci04.ci.xist4c.de/rest/apps/6a7ee1200fc9e82cd22e9eb1"
+          "translations": null,
+          "lookup_app": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee1200fc9e82cd22e9eb1",
+          "on_delete": null
         },
         "datum_uhrzeit": {
+          "kind": "datetimeminutecontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee128b2e43ecc22c352e3/controls/datum_uhrzeit",
           "identifier": "datum_uhrzeit",
           "label": "Datum & Uhrzeit",
           "type": "date",
@@ -100,9 +177,12 @@
           "in_text": true,
           "in_structured_search": null,
           "in_fulltext_search": true,
-          "in_expert_search": true
+          "in_expert_search": true,
+          "translations": null
         },
         "gewicht_kg": {
+          "kind": "numbercontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee128b2e43ecc22c352e3/controls/gewicht_kg",
           "identifier": "gewicht_kg",
           "label": "Gewicht (kg)",
           "type": "number",
@@ -116,9 +196,12 @@
           "in_structured_search": null,
           "in_fulltext_search": true,
           "in_expert_search": true,
+          "translations": null,
           "precision": null
         },
         "wiederholungen": {
+          "kind": "numbercontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee128b2e43ecc22c352e3/controls/wiederholungen",
           "identifier": "wiederholungen",
           "label": "Wiederholungen (Reps)",
           "type": "number",
@@ -132,9 +215,12 @@
           "in_structured_search": null,
           "in_fulltext_search": true,
           "in_expert_search": true,
+          "translations": null,
           "precision": null
         },
         "satz_notiz": {
+          "kind": "textcontrol",
+          "url": "https://ci04.ci.xist4c.de/rest/v1/apps/6a7ee128b2e43ecc22c352e3/controls/satz_notiz",
           "identifier": "satz_notiz",
           "label": "Notiz zum Satz",
           "type": "string",
@@ -147,7 +233,8 @@
           "in_text": false,
           "in_structured_search": null,
           "in_fulltext_search": true,
-          "in_expert_search": true
+          "in_expert_search": true,
+          "translations": null
         }
       }
     }

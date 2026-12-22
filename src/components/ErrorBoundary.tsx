@@ -1,9 +1,23 @@
+import { routeHash } from '@/lib/host';
 import { Component, type ReactNode, type ErrorInfo } from 'react';
 import * as Sentry from '@sentry/react';
+import { errorTags } from '@/lib/sentry';
 import { IconAlertTriangle, IconRefresh, IconTool, IconCheck } from '@tabler/icons-react';
+import { t } from '@/i18n';
 
 const APPGROUP_ID = '6a7ee1a236a7db91257b08e3';
 const REPAIR_ENDPOINT = '/claude/build/repair';
+
+/** Public routes are open to strangers, so a crash there must NOT offer the
+ *  repair agent: every click starts a sandbox build, and `/build/repair`
+ *  falls back to the server's own API key when a request carries no session
+ *  cookie — an anonymous visitor could otherwise trigger builds at will.
+ *  They also must not read a raw error message. Crashes are still reported
+ *  to Sentry (tagged `public`), so nothing is lost on our side; the visitor
+ *  just gets a plain retry. */
+function isPublicRoute(): boolean {
+  return routeHash().startsWith('#/public');
+}
 
 interface State {
   hasError: boolean;
@@ -34,12 +48,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     this.setState({ componentStack: info.componentStack ?? '' });
     Sentry.captureException(error, {
       contexts: { react: { componentStack: info.componentStack ?? '' } },
-      tags: { appgroup_id: APPGROUP_ID, source: 'error_boundary' },
+      tags: {
+        ...errorTags(),
+        appgroup_id: APPGROUP_ID,
+        source: 'error_boundary',
+        surface: isPublicRoute() ? 'public' : 'app',
+      },
     });
   }
 
   handleRepair = async () => {
-    this.setState({ repairing: true, repairStatus: 'Reparatur wird gestartet...', repairFailed: false });
+    this.setState({ repairing: true, repairStatus: t('repair_starting'), repairFailed: false });
 
     const errorContext = JSON.stringify({
       type: 'render_crash',
@@ -106,22 +125,24 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
       // never reaches Playwright's `pageerror`, so an automated render check
       // has to look for this node in the DOM — React #310 took a whole
       // dashboard down while the build stayed green.
-      <div data-testid="error-boundary-fallback" className="flex flex-col items-center justify-center min-h-screen gap-4 p-8">
+      <div data-testid="error-boundary-fallback" className="flex flex-col items-center justify-center min-h-[var(--klar-page-height,100vh)] gap-4 p-8">
         <div className="w-12 h-12 rounded-2xl bg-destructive/10 flex items-center justify-center">
           {repairDone
-            ? <IconCheck size={22} className="text-green-500" />
+            ? <IconCheck size={22} className="text-success" />
             : <IconAlertTriangle size={22} className="text-destructive" />}
         </div>
         <div className="text-center">
           <h3 className="font-semibold text-foreground mb-1">
-            {repairDone ? 'Dashboard repariert' : 'Etwas ist schiefgelaufen'}
+            {repairDone ? t('repair_done_title') : t('repair_error_title')}
           </h3>
           <p className="text-sm text-muted-foreground max-w-md">
             {repairDone
-              ? 'Das Problem wurde behoben. Bitte laden Sie die Seite neu.'
+              ? t('repair_done_desc')
               : repairing
                 ? repairStatus
-                : this.state.error?.message}
+                : isPublicRoute()
+                  ? t('pf_error_generic_text')
+                  : this.state.error?.message}
           </p>
         </div>
         <div className="flex gap-2">
@@ -131,7 +152,15 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
               className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
             >
               <IconRefresh size={14} />
-              Neu laden
+              {t('repair_reload')}
+            </button>
+          ) : isPublicRoute() ? (
+            <button
+              onClick={() => window.location.reload()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
+            >
+              <IconRefresh size={14} />
+              {t('repair_reload')}
             </button>
           ) : (
             <>
@@ -140,7 +169,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-input bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent transition-colors"
               >
                 <IconRefresh size={14} />
-                Neu laden
+                {t('repair_reload')}
               </button>
               <button
                 onClick={this.handleRepair}
@@ -150,13 +179,13 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
                 {repairing
                   ? <span className="inline-block w-3.5 h-3.5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
                   : <IconTool size={14} />}
-                {repairing ? 'Reparatur läuft...' : 'Dashboard reparieren'}
+                {repairing ? t('repair_running') : t('repair_text')}
               </button>
             </>
           )}
         </div>
         {repairFailed && !repairDone && (
-          <p className="text-sm text-destructive">Automatische Reparatur fehlgeschlagen. Bitte kontaktieren Sie den Support.</p>
+          <p className="text-sm text-destructive">{t('repair_failed')}</p>
         )}
       </div>
     );

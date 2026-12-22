@@ -15,7 +15,6 @@ import { DashboardSkeleton, DashboardError } from '@/components/DashboardStates'
 import { useClock, gruss, namen, undoToast } from '@/lib/polish';
 import { useState, useMemo, useCallback } from 'react';
 import { format, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, getDay, subMonths, addMonths, isToday, isSameDay } from 'date-fns';
-import { de } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import {
   IconPlus, IconChevronLeft, IconChevronRight, IconDumbbell,
@@ -32,6 +31,7 @@ import {
 } from '@/components/widgets/RecordView';
 import { TrainingstagbuchDetails } from '@/components/details/TrainingstagbuchDetails';
 import { UebungskatalogDetails } from '@/components/details/UebungskatalogDetails';
+import { dateFnsLocale, tx } from '@/i18n';
 
 type OverlayItem =
   | { type: 'training'; record: Trainingstagbuch }
@@ -102,7 +102,7 @@ export default function DashboardOverview() {
         wiederholungen: reps,
       });
       fetchAll();
-      undoToast(`Satz erfasst: ${selectedUebung.fields.name} · ${gewicht} kg × ${reps}`);
+      undoToast(tx`Satz erfasst: ${selectedUebung.fields.name} · ${gewicht} kg × ${reps}`);
       setQuickLogOpen(false);
     } finally {
       setQuickSaving(false);
@@ -188,7 +188,7 @@ export default function DashboardOverview() {
     const snap = trainingstagbuch.find(r => r.record_id === id);
     await LivingAppsService.deleteTrainingstagbuchEntry(id);
     fetchAll();
-    undoToast('Satz gelöscht', async () => {
+    undoToast(tx('Satz gelöscht'), async () => {
       if (!snap) return;
       await LivingAppsService.createTrainingstagbuchEntry(snap.fields as any);
       fetchAll();
@@ -211,16 +211,16 @@ export default function DashboardOverview() {
   };
 
   const weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-  const monthLabel = format(heatmapMonth, 'MMMM yyyy', { locale: de });
+  const monthLabel = format(heatmapMonth, 'MMMM yyyy', { locale: dateFnsLocale() });
 
   const bestProgress = strengthProgress[0];
   const grussText = gruss(clock);
 
   const contextLine = (() => {
-    if (trainingstagbuch.length === 0) return 'Starte dein erstes Training heute!';
-    if (satzHeuteCount > 0) return `Heute ${satzHeuteCount} ${satzHeuteCount === 1 ? 'Satz' : 'Sätze'} erfasst — weiter so!`;
-    if (trainingstageBisher > 0) return `${trainingstageBisher} Trainingstage bisher — heute wieder?`;
-    return 'Erfasse deinen nächsten Satz.';
+    if (trainingstagbuch.length === 0) return tx('Starte dein erstes Training heute!');
+    if (satzHeuteCount > 0) return tx`Heute ${satzHeuteCount} ${satzHeuteCount === 1 ? tx('Satz') : tx('Sätze')} erfasst — weiter so!`;
+    if (trainingstageBisher > 0) return tx`${trainingstageBisher} Trainingstage bisher — heute wieder?`;
+    return tx('Erfasse deinen nächsten Satz.');
   })();
 
   return (
@@ -238,15 +238,15 @@ export default function DashboardOverview() {
             onClick={() => { setEditingUebung(null); setUebungDialogOpen(true); }}
           >
             <IconDumbbell size={16} className="shrink-0 mr-1" />
-            <span className="hidden sm:inline">Übung anlegen</span>
-            <span className="sm:hidden">Übung</span>
+            <span className="hidden sm:inline">{tx('Übung anlegen')}</span>
+            <span className="sm:hidden">{tx('Übung')}</span>
           </Button>
           <Button
             size="sm"
             onClick={openQuickLog}
           >
             <IconPlus size={16} className="shrink-0 mr-1" />
-            <span>Satz erfassen</span>
+            <span>{tx('Satz erfassen')}</span>
           </Button>
         </div>
       </div>
@@ -258,14 +258,14 @@ export default function DashboardOverview() {
             <IconFlame size={18} className="text-warning shrink-0" />
           </div>
           <div className="text-2xl font-bold">{satzHeuteCount}</div>
-          <div className="text-xs text-muted-foreground mt-0.5 truncate">Sätze heute</div>
+          <div className="text-xs text-muted-foreground mt-0.5 truncate">{tx('Sätze heute')}</div>
         </div>
         <div className="rounded-xl border bg-card p-4 text-center">
           <div className="flex justify-center mb-1">
             <IconTargetArrow size={18} className="text-primary shrink-0" />
           </div>
           <div className="text-2xl font-bold">{trainingstageBisher}</div>
-          <div className="text-xs text-muted-foreground mt-0.5 truncate">Trainingstage</div>
+          <div className="text-xs text-muted-foreground mt-0.5 truncate">{tx('Trainingstage')}</div>
         </div>
         <div className="rounded-xl border bg-card p-4 text-center">
           <div className="flex justify-center mb-1">
@@ -275,7 +275,7 @@ export default function DashboardOverview() {
             {bestProgress ? `+${bestProgress.pct}%` : '—'}
           </div>
           <div className="text-xs text-muted-foreground mt-0.5 truncate">
-            {bestProgress ? bestProgress.name : 'Stärker werden'}
+            {bestProgress ? bestProgress.name : tx('Stärker werden')}
           </div>
         </div>
       </div>
@@ -304,7 +304,7 @@ export default function DashboardOverview() {
                 onClick={() => setHeatmapMonth(startOfMonth(clock))}
                 disabled={isSameDay(heatmapMonth, startOfMonth(clock))}
               >
-                <span className="text-xs">Heute</span>
+                <span className="text-xs">{tx('Heute')}</span>
               </Button>
               <Button
                 size="icon"
@@ -337,7 +337,7 @@ export default function DashboardOverview() {
               return (
                 <div
                   key={key}
-                  title={count > 0 ? `${format(day, 'd. MMM', { locale: de })}: ${count} Satz/Sätze` : format(day, 'd. MMM', { locale: de })}
+                  title={count > 0 ? tx`${format(day, 'd. MMM', { locale: dateFnsLocale() })}: ${count} Satz/Sätze` : format(day, 'd. MMM', { locale: dateFnsLocale() })}
                   className={[
                     'aspect-square rounded-md flex items-center justify-center relative cursor-default',
                     heatTone(count),
@@ -364,7 +364,7 @@ export default function DashboardOverview() {
 
           {/* Legend */}
           <div className="flex items-center gap-2 mt-3 justify-end">
-            <span className="text-xs text-muted-foreground">Weniger</span>
+            <span className="text-xs text-muted-foreground">{tx('Weniger')}</span>
             {[0, 0.2, 0.5, 0.8, 1].map((r, i) => (
               <div
                 key={i}
@@ -374,14 +374,14 @@ export default function DashboardOverview() {
                 ].join(' ')}
               />
             ))}
-            <span className="text-xs text-muted-foreground">Mehr</span>
+            <span className="text-xs text-muted-foreground">{tx('Mehr')}</span>
           </div>
         </div>
 
         {/* Recent Sets */}
         <div className="lg:col-span-2 rounded-xl border bg-card flex flex-col overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b">
-            <span className="font-semibold text-foreground">Letzte Sätze</span>
+            <span className="font-semibold text-foreground">{tx('Letzte Sätze')}</span>
             <Button
               size="sm"
               variant="ghost"
@@ -389,17 +389,17 @@ export default function DashboardOverview() {
               onClick={() => { setTrainDialogOpen(true); setEditingTraining(null); setPrefillUebung(undefined); }}
             >
               <IconPlus size={14} className="mr-1 shrink-0" />
-              Neuer Satz
+              {tx('Neuer Satz')}
             </Button>
           </div>
           <div className="flex-1 overflow-y-auto divide-y">
             {recentSets.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 gap-3 px-5 text-center">
                 <IconBarbell size={36} className="text-muted-foreground" stroke={1.5} />
-                <p className="text-sm text-muted-foreground">Noch kein Training erfasst.</p>
+                <p className="text-sm text-muted-foreground">{tx('Noch kein Training erfasst.')}</p>
                 <Button size="sm" onClick={openQuickLog}>
                   <IconPlus size={14} className="mr-1 shrink-0" />
-                  Ersten Satz erfassen
+                  {tx('Ersten Satz erfassen')}
                 </Button>
               </div>
             ) : (
@@ -417,11 +417,11 @@ export default function DashboardOverview() {
                     <div className="text-xs text-muted-foreground truncate">
                       {r.fields.gewicht_kg != null ? `${r.fields.gewicht_kg} kg` : '—'}
                       {' · '}
-                      {r.fields.wiederholungen != null ? `${r.fields.wiederholungen} Wdh.` : '—'}
+                      {r.fields.wiederholungen != null ? tx`${r.fields.wiederholungen} Wdh.` : '—'}
                     </div>
                   </div>
                   <div className="text-xs text-muted-foreground shrink-0">
-                    {r.fields.datum_uhrzeit ? format(parseISO(r.fields.datum_uhrzeit), 'd. MMM', { locale: de }) : ''}
+                    {r.fields.datum_uhrzeit ? format(parseISO(r.fields.datum_uhrzeit), 'd. MMM', { locale: dateFnsLocale() }) : ''}
                   </div>
                 </div>
               ))
@@ -435,8 +435,8 @@ export default function DashboardOverview() {
         <div className="rounded-xl border bg-card p-5">
           <div className="flex items-center gap-2 mb-4">
             <IconTrendingUp size={18} className="text-success shrink-0" />
-            <span className="font-semibold text-foreground">Stärkere Übungen</span>
-            <span className="text-xs text-muted-foreground ml-1">erstes vs. letztes Gewicht</span>
+            <span className="font-semibold text-foreground">{tx('Stärkere Übungen')}</span>
+            <span className="text-xs text-muted-foreground ml-1">{tx('erstes vs. letztes Gewicht')}</span>
           </div>
           <div className="space-y-3">
             {strengthProgress.map(p => (
@@ -458,7 +458,7 @@ export default function DashboardOverview() {
                   {p.pct > 0 ? '+' : ''}{p.pct}%
                 </div>
                 <div className="text-xs text-muted-foreground shrink-0 hidden sm:block">
-                  {p.first} → {p.last} kg
+                  {p.first} → {p.last} {tx('kg')}
                 </div>
               </div>
             ))}
@@ -470,7 +470,7 @@ export default function DashboardOverview() {
       {uebungskatalog.length > 0 && (
         <div className="rounded-xl border bg-card overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b">
-            <span className="font-semibold text-foreground">Übungskatalog</span>
+            <span className="font-semibold text-foreground">{tx('Übungskatalog')}</span>
             <Button
               size="sm"
               variant="ghost"
@@ -478,7 +478,7 @@ export default function DashboardOverview() {
               onClick={() => { setEditingUebung(null); setUebungDialogOpen(true); }}
             >
               <IconPlus size={14} className="mr-1 shrink-0" />
-              Neue Übung
+              {tx('Neue Übung')}
             </Button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 divide-x divide-y">
@@ -501,7 +501,7 @@ export default function DashboardOverview() {
                       setTrainDialogOpen(true);
                     }}
                   >
-                    + Satz
+                    {tx('+ Satz')}
                   </button>
                 </div>
               );
@@ -515,12 +515,12 @@ export default function DashboardOverview() {
         <div className="rounded-xl border bg-card flex flex-col items-center justify-center py-16 gap-4 text-center px-6">
           <IconBarbell size={48} className="text-muted-foreground" stroke={1.5} />
           <div>
-            <div className="font-semibold text-foreground">Richte deinen Fitnesstracker ein</div>
-            <div className="text-sm text-muted-foreground mt-1">Lege zuerst eine Übung an, dann kannst du Sätze erfassen.</div>
+            <div className="font-semibold text-foreground">{tx('Richte deinen Fitnesstracker ein')}</div>
+            <div className="text-sm text-muted-foreground mt-1">{tx('Lege zuerst eine Übung an, dann kannst du Sätze erfassen.')}</div>
           </div>
           <Button onClick={() => { setEditingUebung(null); setUebungDialogOpen(true); }}>
             <IconPlus size={16} className="mr-1 shrink-0" />
-            Erste Übung anlegen
+            {tx('Erste Übung anlegen')}
           </Button>
         </div>
       )}
@@ -539,16 +539,16 @@ export default function DashboardOverview() {
             {quickStep === 1 ? (
               <>
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-semibold text-lg">Übung wählen</h2>
+                  <h2 className="font-semibold text-lg">{tx('Übung wählen')}</h2>
                   <button onClick={closeQuickLog} className="text-muted-foreground hover:text-foreground p-1">
                     <IconX size={20} />
                   </button>
                 </div>
                 {uebungskatalog.length === 0 ? (
                   <div className="text-center py-6">
-                    <p className="text-sm text-muted-foreground mb-3">Noch keine Übungen angelegt.</p>
+                    <p className="text-sm text-muted-foreground mb-3">{tx('Noch keine Übungen angelegt.')}</p>
                     <Button size="sm" onClick={() => { closeQuickLog(); setEditingUebung(null); setUebungDialogOpen(true); }}>
-                      Übung anlegen
+                      {tx('Übung anlegen')}
                     </Button>
                   </div>
                 ) : (
@@ -589,7 +589,7 @@ export default function DashboardOverview() {
                 </div>
                 <div className="grid grid-cols-2 gap-4 mb-5">
                   <div>
-                    <label className="text-sm font-medium text-foreground block mb-1.5">Gewicht (kg)</label>
+                    <label className="text-sm font-medium text-foreground block mb-1.5">{tx('Gewicht (kg)')}</label>
                     <input
                       type="number"
                       inputMode="decimal"
@@ -601,7 +601,7 @@ export default function DashboardOverview() {
                     />
                   </div>
                   <div>
-                    <label className="text-sm font-medium text-foreground block mb-1.5">Wiederholungen</label>
+                    <label className="text-sm font-medium text-foreground block mb-1.5">{tx('Wiederholungen')}</label>
                     <input
                       type="number"
                       inputMode="numeric"
@@ -618,11 +618,11 @@ export default function DashboardOverview() {
                   onClick={saveQuickLog}
                 >
                   {quickSaving ? (
-                    <span className="animate-pulse">Speichern…</span>
+                    <span className="animate-pulse">{tx('Speichern…')}</span>
                   ) : (
                     <>
                       <IconCheck size={18} className="mr-2 shrink-0" />
-                      Satz speichern
+                      {tx('Satz speichern')}
                     </>
                   )}
                 </Button>
